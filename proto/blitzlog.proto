@@ -1,0 +1,153 @@
+syntax = "proto3";
+
+package blitzlog;
+
+// BlitzLog gRPC Service
+service BlitzLogService {
+    // Ingest log entries
+    rpc Ingest(IngestRequest) returns (IngestResponse);
+    
+    // Query logs
+    rpc Query(QueryRequest) returns (QueryResponse);
+    
+    // Stream query results
+    rpc QueryStream(QueryRequest) returns (stream LogEntry);
+    
+    // Get store statistics
+    rpc GetStats(StatsRequest) returns (StatsResponse);
+    
+    // Get histogram
+    rpc GetHistogram(HistogramRequest) returns (HistogramResponse);
+    
+    // Health check
+    rpc HealthCheck(HealthRequest) returns (HealthResponse);
+    
+    // Flush current chunk
+    rpc Flush(FlushRequest) returns (FlushResponse);
+}
+
+// Log entry
+message LogEntry {
+    uint64 timestamp = 1;
+    LogLevel level = 2;
+    uint64 message_id = 3;
+    string message = 4;  // Optional message text for full-text search
+}
+
+// Log levels
+enum LogLevel {
+    TRACE = 0;
+    DEBUG = 1;
+    INFO = 2;
+    WARN = 3;
+    ERROR = 4;
+    FATAL = 5;
+}
+
+// Ingest request
+message IngestRequest {
+    repeated LogEntry entries = 1;
+}
+
+// Ingest response
+message IngestResponse {
+    bool success = 1;
+    uint64 entries_written = 2;
+    string error = 3;
+}
+
+// Query request
+message QueryRequest {
+    optional uint64 time_start = 1;
+    optional uint64 time_end = 2;
+    repeated LogLevel levels = 3;
+    optional uint64 message_id = 4;
+    optional string text_query = 5;  // Full-text search query
+    uint32 limit = 6;
+    uint32 offset = 7;
+}
+
+// Query response
+message QueryResponse {
+    repeated LogEntry entries = 1;
+    uint64 total_scanned = 2;
+    uint64 total_matched = 3;
+    double query_time_ms = 4;
+}
+
+// Stats request
+message StatsRequest {}
+
+// Stats response
+message StatsResponse {
+    uint64 total_entries = 1;
+    uint64 total_chunks = 2;
+    uint64 compressed_bytes = 3;
+    uint64 uncompressed_bytes = 4;
+    double compression_ratio = 5;
+}
+
+// Histogram request
+message HistogramRequest {
+    uint64 time_start = 1;
+    uint64 time_end = 2;
+    uint32 buckets = 3;
+}
+
+// Histogram response
+message HistogramResponse {
+    repeated HistogramBucket buckets = 1;
+}
+
+message HistogramBucket {
+    uint64 start_time = 1;
+    uint64 end_time = 2;
+    uint64 count = 3;
+}
+
+// Health request
+message HealthRequest {}
+
+// Health response
+message HealthResponse {
+    bool healthy = 1;
+    string version = 2;
+    uint64 uptime_seconds = 3;
+}
+
+// Flush request
+message FlushRequest {}
+
+// Flush response
+message FlushResponse {
+    bool success = 1;
+}
+
+// === Raft-related messages ===
+
+// Cluster node
+message ClusterNode {
+    uint64 node_id = 1;
+    string address = 2;
+    bool is_leader = 3;
+}
+
+// Join cluster request
+message JoinClusterRequest {
+    uint64 node_id = 1;
+    string address = 2;
+}
+
+// Join cluster response
+message JoinClusterResponse {
+    bool success = 1;
+    uint64 leader_id = 2;
+    repeated ClusterNode nodes = 3;
+}
+
+// Replicated log entry (for Raft)
+message ReplicatedEntry {
+    uint64 term = 1;
+    uint64 index = 2;
+    bytes data = 3;
+}
